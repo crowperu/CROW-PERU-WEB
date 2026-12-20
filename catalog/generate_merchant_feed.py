@@ -16,7 +16,8 @@ ET.register_namespace("g", NAMESPACE)
 CLASS = {
     "anillos":"Anillo", "anillo":"Anillo", "aretes":"Arete", "arete":"Arete",
     "collares":"Collar", "collar":"Collar", "pulseras":"Pulsera", "pulsera":"Pulsera",
-    "piercings":"Piercing", "charms":"Charm", "polos":"Polo", "polo":"Polo",
+    "piercings":"Piercing", "piercing":"Piercing", "charms":"Charm", "charm":"Charm",
+    "t shirt":"T-Shirt", "polos":"T-Shirt", "polo":"T-Shirt",
     "poleras":"Polera", "gorras":"Gorra", "llaveros":"Llavero",
     "lentes":"Lentes", "ropa":"Prenda", "collares pet":"Collar Pet",
 }
@@ -61,6 +62,40 @@ def canonical(p):
 
 def clean_text(x):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", str(x or ""))).strip()
+
+def merchant_title(p):
+    name = clean_text(full_name(p))
+    # The product name is authoritative; color and brand distinguish real catalog items.
+    color = clean_text(p.get("color"))
+    parts = [name]
+    if color and normalized(color) not in normalized(name):
+        parts.append(color)
+    if p.get("sku") == "CROW-COLL-006" and normalized(p.get("category")) == "collares":
+        parts.append("Recuerdo de tu mascota")
+    parts.append("CROW")
+    return " - ".join(parts)[:150]
+
+def merchant_description(p):
+    name = clean_text(full_name(p))
+    color = clean_text(p.get("color"))
+    intro = f"{name} de CROW"
+    if color:
+        intro += f", color {color.lower()}"
+    intro += "."
+    if p.get("sku") == "CROW-COLL-006" and normalized(p.get("category")) == "collares":
+        intro += " Joya para llevar contigo un recuerdo de tu mascota."
+    details = clean_text(p.get("description") or p.get("short_description"))
+    return (intro + (" " + details if details else ""))[:5000]
+
+def merchant_product_type(p):
+    category = clean_text(p.get("category")) or "Accesorios"
+    if normalized(category) in {"anillos", "aretes", "collares", "pulseras", "earcuffs", "piercings", "charms"} and p.get("brand_line") != "crow-pet":
+        return "Joyas > " + category
+    if p.get("brand_line") == "crow-pet" or "pet" in category.lower():
+        return "Accesorios para mascotas > " + category
+    if normalized(category) in {"t-shirt", "polos", "polo"}:
+        return "Ropa > Polos"
+    return category
 
 def g(parent, tag, value):
     ET.SubElement(parent, f"{{{NAMESPACE}}}{tag}").text = str(value)
@@ -117,8 +152,8 @@ def main():
             raise RuntimeError("Duplicate product SKU: " + product_id)
         used.add(product_id)
         item = ET.SubElement(channel, "item")
-        title = full_name(p)[:150]
-        details = clean_text(p.get("description") or p.get("short_description")) or title + " de CROW."
+        title = merchant_title(p)
+        details = merchant_description(p)
         for tag,value in (("id",product_id),("title",title),("description",details[:5000]),
                           ("link",canonical(p)),("image_link",cover)):
             g(item, tag, value)
@@ -137,7 +172,7 @@ def main():
         sale = money(p.get("sale_price"))
         if Decimal(0) < sale < base_price:
             g(item, "sale_price", f"{sale:.2f} PEN")
-        g(item, "product_type", p.get("category") or "Accesorios")
+        g(item, "product_type", merchant_product_type(p))
         policy_label = return_policy_label(p.get("category"))
         if policy_label:
             g(item, "return_policy_label", policy_label)
