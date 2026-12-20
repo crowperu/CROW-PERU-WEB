@@ -7,11 +7,13 @@ on:
     paths:
       - "catalog/generate_merchant_feed.py"
       - "catalog/test_return_policy_label.py"
+      - "catalog/test_merchant_search.py"
       - ".github/workflows/verify-merchant-returns.yml"
   pull_request:
     paths:
       - "catalog/generate_merchant_feed.py"
       - "catalog/test_return_policy_label.py"
+      - "catalog/test_merchant_search.py"
       - ".github/workflows/verify-merchant-returns.yml"
   workflow_dispatch:
 
