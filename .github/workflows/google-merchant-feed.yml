@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      - name: Run catalog regression tests before updating feed
+        run: python3 -m unittest discover -s catalog -p 'test_*.py' -v
       - name: Generate XML from read-only public product catalog
         env:
           SUPABASE_URL: https://nszdjsuhaeudvbtsekew.supabase.co
